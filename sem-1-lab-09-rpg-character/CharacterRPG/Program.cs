@@ -59,7 +59,7 @@ internal class Program
             int defence = int.Parse(buffer[7]);
             string inventoryBuffer = buffer[8].Trim();
             List<string> inventory = new List<string>();
-            if (string.IsNullOrEmpty(inventoryBuffer))
+            if (!string.IsNullOrEmpty(inventoryBuffer))
             {
                 inventory = buffer[8].Trim().Split(",").ToList(); // структура изначального файла не предполагала 9 "элемент" строки, но т.к. был добавлен инвентарь, он добавлен по аналогии в файл
             }
