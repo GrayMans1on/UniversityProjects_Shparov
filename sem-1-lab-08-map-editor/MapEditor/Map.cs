@@ -4,9 +4,10 @@ public class Map
 {
     private Player _player;
 
-    public Position PlayerPosition => _player.Position;
+    public Player Player => _player;
 
     private List<Cell> _cells;
+    public List<Cell> Cells => _cells;
 
     private int _width;
     private int _height;
@@ -22,7 +23,7 @@ public class Map
         List<Cell> removedCells = new List<Cell>();
         foreach (Cell cell in _cells)
         {
-            if (cell.Position.X > _width || cell.Position.Y > _height)
+            if (cell.Pos.X > _width || cell.Pos.Y > _height)
             {
                 removedCells.Add(cell);
             }
@@ -44,7 +45,7 @@ public class Map
         removedCells = new List<Cell>(); // клетки, оказавшиеся за пределами карты удаляются, но выводятся через out
         foreach (Cell cell in _cells)
         {
-            if (cell.Position.X > _width || cell.Position.Y > _height)
+            if (cell.Pos.X > _width || cell.Pos.Y > _height)
             {
                 removedCells.Add(cell);
             }
@@ -59,7 +60,7 @@ public class Map
         return removedCells.Count > 0;
     }
 
-    public Map(int width, int height, Cell[] cells, Player player)
+    public Map(int width, int height, Cell[] cells, Player player) // п.1 создание карты
     {
         if (width <= 0 || height <= 0) { throw new Exception("Размеры карты должны быть положительными"); }
         _width = width;
@@ -70,7 +71,7 @@ public class Map
 
     public bool AddCell(Cell cell)
     {
-        if (cell.Position.X > Width || cell.Position.Y > Height) { return false; }
+        if (cell.Pos.X > Width || cell.Pos.Y > Height) { return false; }
         _cells.Add(cell);
         return true;
     }
@@ -84,23 +85,29 @@ public class Map
     public int FindCellIndex(Position position)
     {
         return _cells.FindIndex(cell =>
-            cell.Position.X == position.X && cell.Position.Y == position.Y); // лямбда функция, возвращает номер в списке или -1 если нету
+            cell.Pos.X == position.X && cell.Pos.Y == position.Y); // лямбда функция, возвращает номер в списке или -1 если нету
     }
 
-    public bool TryMovePlayer(Direction dir)
+    public bool TryMovePlayer(Direction dir) // п. перемещение игрока
     {
-        Position offsetPosition = dir.ToPosition();
+        Position newPos = _player.Pos + dir.ToPosition();
 
-        int index = FindCellIndex(_player.Position + offsetPosition);
+        if (newPos.X < 1 || newPos.X > Width || newPos.Y < 1 || newPos.Y > Height)
+        {
+            return false;
+        }
+
+        int index = FindCellIndex(newPos);
 
         if (index == -1 || !_player.BlockedCellTypes.Contains(_cells[index].Type))
         {
-            _player.SetPosition(_player.Position + offsetPosition);
+            _player.SetPosition(newPos);
             return true;
         }
+
         return false;
     }
-    public override string ToString()
+    public override string ToString() // п.3 отображение карты в консоли
     {
         string result = "";
 
@@ -108,7 +115,7 @@ public class Map
         {
             for (int x = 1; x <= _width; x++)
             {
-                if (_player.Position == new Position(x, y ))
+                if (_player.Pos == new Position(x, y ))
                 {
                     result += "P";
                     continue;
@@ -121,7 +128,6 @@ public class Map
                     continue;
                 }
 
-
                 Cell cell = _cells[index];
 
                 result += cell.Type.ToSymbol();
@@ -130,5 +136,15 @@ public class Map
         }
 
         return result;
+    }
+
+    public void ChangeCell(Cell newCell)  // п.2 изменение клеток
+    {
+        int index = FindCellIndex(newCell.Pos);
+        if (index != -1)
+        {
+            RemoveCell(_cells[index]);
+        }
+        AddCell(newCell);
     }
 }
