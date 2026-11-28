@@ -57,8 +57,12 @@ internal class Program
             int gold = int.Parse(buffer[5]);
             int strength = int.Parse(buffer[6]);
             int defence = int.Parse(buffer[7]);
-            List<string> inventory = buffer[8].Split(",").ToList(); // структура изначального файла не предполагала 9 "элемент" строки, но т.к. был добавлен инвентарь, он добавлен по аналогии в файл
-
+            string inventoryBuffer = buffer[8].Trim();
+            List<string> inventory = new List<string>();
+            if (string.IsNullOrEmpty(inventoryBuffer))
+            {
+                inventory = buffer[8].Trim().Split(",").ToList(); // структура изначального файла не предполагала 9 "элемент" строки, но т.к. был добавлен инвентарь, он добавлен по аналогии в файл
+            }
             return new Character(name, characterClass, maxHealth, level, experience, gold, strength, defence, inventory);
         }
         catch (Exception e)

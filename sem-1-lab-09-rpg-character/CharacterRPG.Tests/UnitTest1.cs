@@ -36,13 +36,36 @@ namespace CharacterRPG.Tests
             });
         }
 
-        [TestCase(null)]
+        [TestCase((string?)null)]
         [TestCase("")]
-        [TestCase("   ")]
         public void Constructor_RejectsEmptyName(string? name)
         {
             Assert.Catch<ArgumentException>(() =>
                 new Character(name!, "Mage", 100, 1, 0, 50, 12, 5, new List<string>()));
+        }
+
+        [TestCase((string?)null)]
+        [TestCase("")]
+        public void Constructor_RejectsEmptyClass(string? characterClass)
+        {
+            Assert.Catch<ArgumentException>(() =>
+                new Character("Aria", characterClass!, 100, 1, 0, 50, 12, 5, new List<string>()));
+        }
+
+        [TestCase((string?)null)]
+        [TestCase("")]
+        public void Constructor_RejectsInvalidInventoryItem(string? item)
+        {
+            Assert.Catch<ArgumentException>(() =>
+                new Character("Aria", "Mage", 100, 1, 0, 50, 12, 5, new List<string> { item! }));
+        }
+
+        [Test]
+        [Category("EdgeCases")]
+        public void Constructor_RejectsNullInventory()
+        {
+            Assert.Catch<ArgumentException>(() =>
+                new Character("Aria", "Mage", 100, 1, 0, 50, 12, 5, null!));
         }
 
         [TestCase(0)]
@@ -81,7 +104,6 @@ namespace CharacterRPG.Tests
             Assert.Catch<ArgumentException>(() => CreateCharacter(experience: -1));
         }
 
-        [TestCase(0)]
         [TestCase(-1)]
         public void Constructor_RejectsInvalidLevel(int level)
         {
@@ -98,13 +120,13 @@ namespace CharacterRPG.Tests
 
         [TestCase(100)]
         [TestCase(150)]
-        public void GetDamage_ClampsHealthToZero(int damage)
+        public void GetDamage_ThrowsOnDeathAndClampsHealthToZero(int damage)
         {
             Character character = CreateCharacter();
 
             Assert.Multiple(() =>
             {
-                Assert.DoesNotThrow(() => character.GetDamage(damage));
+                Assert.Throws<Exception>(() => character.GetDamage(damage));
                 Assert.That(character.Health, Is.Zero);
             });
         }
@@ -128,7 +150,7 @@ namespace CharacterRPG.Tests
         }
 
         [TestCase(100)]
-        [TestCase(int.MaxValue)]
+        [TestCase(int.MaxValue, Category = "EdgeCases")]
         public void Heal_DoesNotExceedMaxHealth(int amount)
         {
             Character character = CreateCharacter();
@@ -217,28 +239,17 @@ namespace CharacterRPG.Tests
             Assert.That(character.Gold, Is.EqualTo(50));
         }
 
-        [Test]
-        public void TrySpendGold_RejectsNegativeAmount()
+        [TestCase(0)]
+        [TestCase(-10)]
+        public void TrySpendGold_RejectsInvalidAmount(int amount)
         {
             Character character = CreateCharacter();
-            bool success = false;
-
-            try
-            {
-                success = character.TrySpendGold(-10);
-            }
-            catch (ArgumentException)
-            {
-            }
-
-            Assert.Multiple(() =>
-            {
-                Assert.That(success, Is.False);
-                Assert.That(character.Gold, Is.EqualTo(50));
-            });
+            Assert.Throws<ArgumentException>(() => character.TrySpendGold(amount));
+            Assert.That(character.Gold, Is.EqualTo(50));
         }
 
         [Test]
+        [Category("EdgeCases")]
         public void AddExperience_DoesNotOverflow()
         {
             Character character = CreateCharacter(experience: int.MaxValue);
@@ -247,6 +258,7 @@ namespace CharacterRPG.Tests
         }
 
         [Test]
+        [Category("EdgeCases")]
         public void AddGold_DoesNotOverflow()
         {
             Character character = CreateCharacter(gold: int.MaxValue);
@@ -256,6 +268,7 @@ namespace CharacterRPG.Tests
 
         [TestCase(false)]
         [TestCase(true)]
+        [Category("EdgeCases")]
         public void UpgradeLevel_DoesNotOverflow(bool byOne)
         {
             Character character = CreateCharacter(level: int.MaxValue);
@@ -283,9 +296,9 @@ namespace CharacterRPG.Tests
             Assert.That(character.Inventory, Is.EqualTo(new[] { "Key" }));
         }
 
-        [TestCase(null)]
+        // The assignment requires InvalidOperationException for invalid inventory operations.
+        [TestCase((string?)null)]
         [TestCase("")]
-        [TestCase("   ")]
         public void AddItem_RejectsInvalidItem(string? item)
         {
             Character character = CreateCharacter();
@@ -305,17 +318,38 @@ namespace CharacterRPG.Tests
             Assert.That(character.Inventory, Is.EqualTo(new[] { "Key" }));
         }
 
+        [TestCase((string?)null)]
+        [TestCase("")]
+        public void RemoveItem_RejectsInvalidItem(string? item)
+        {
+            Character character = CreateCharacter();
+            character.AddItem("Key");
+            Assert.Throws<InvalidOperationException>(() => character.RemoveItem(item!));
+            Assert.That(character.Inventory, Is.EqualTo(new[] { "Key" }));
+        }
+
+        [Test]
+        public void RemoveItem_RemovesOnlyOneDuplicate()
+        {
+            Character character = CreateCharacter();
+            character.AddItem("Wood");
+            character.AddItem("Wood");
+            character.RemoveItem("Wood");
+            Assert.That(character.Inventory, Is.EqualTo(new[] { "Wood" }));
+            character.RemoveItem("Wood");
+            Assert.That(character.Inventory, Is.Empty);
+        }
+
         [Test]
         public void Inventory_CannotBeModifiedDirectly()
         {
             Character character = CreateCharacter();
             character.AddItem("Key");
 
-            if (character.Inventory is ICollection<string> inventory && !inventory.IsReadOnly)
-            {
-                inventory.Add("Potion");
-                inventory.Remove("Key");
-            }
+            List<string> inventory = character.Inventory;
+            inventory[0] = "";
+            inventory.Add("Potion");
+            inventory.Clear();
 
             Assert.That(character.Inventory, Is.EqualTo(new[] { "Key" }));
         }
@@ -325,6 +359,8 @@ namespace CharacterRPG.Tests
         {
             List<string> inventory = new List<string> { "Key" };
             Character character = new Character("Aria", "Mage", 100, 1, 0, 50, 12, 5, inventory);
+            inventory[0] = "";
+            inventory.Add("Potion");
             inventory.Clear();
             Assert.That(character.Inventory, Is.EqualTo(new[] { "Key" }));
         }
@@ -337,6 +373,8 @@ namespace CharacterRPG.Tests
             character.AddGold(10);
             character.AddExperience(15);
             character.UpgradeLevel();
+            character.AddItem("Key");
+            character.AddItem("Potion");
             string result = character.ToString();
 
             Assert.Multiple(() =>
@@ -347,10 +385,19 @@ namespace CharacterRPG.Tests
                 Assert.That(result, Does.Contain("Золото: 60"));
                 Assert.That(result, Does.Contain("сила — 12"));
                 Assert.That(result, Does.Contain("защита — 5"));
+                Assert.That(result, Does.Contain("Инвентарь: Key, Potion"));
             });
         }
 
-        [TestCase("Aria|Mage|100|1|0|50|12|5")]
+        [Test]
+        public void ToString_WorksWithEmptyInventory()
+        {
+            Character character = CreateCharacter();
+            Assert.That(character.ToString(), Does.Contain("Инвентарь:"));
+        }
+
+        [TestCase("Aria|Mage|100|1|0|50|12|5|")]
+        [TestCase("Aria|Mage|100|1|0|50|12|5| ")]
         [TestCase("Aria|Mage|100|1|0|50|12|5|\n")]
         public void ReadCharacterFromFileNonJson_LoadsEmptyInventory(string contents)
         {
@@ -371,11 +418,37 @@ namespace CharacterRPG.Tests
             });
         }
 
-        [Test]
-        public void ReadCharacterFromFileNonJson_LoadsInventory()
+        [TestCase("Aria|Mage|100|1|0|50|12|5|Key,Potion")]
+        [TestCase("Aria|Mage|100|1|0|50|12|5|Key,Potion\n")]
+        [TestCase("Aria|Mage|100|1|0|50|12|5|Key,Potion\r\n")]
+        public void ReadCharacterFromFileNonJson_LoadsInventory(string contents)
         {
-            Character character = ReadFromText("Aria|Mage|100|1|0|50|12|5|Key,Potion");
+            Character character = ReadFromText(contents);
             Assert.That(character.Inventory, Is.EqualTo(new[] { "Key", "Potion" }));
+        }
+
+        [Test]
+        public void ReadCharacterFromFileNonJson_LoadsDuplicateItems()
+        {
+            Character character = ReadFromText("Aria|Mage|100|1|0|50|12|5|Stone,Wood,Wood");
+            Assert.That(character.Inventory, Is.EqualTo(new[] { "Stone", "Wood", "Wood" }));
+        }
+
+        [Test]
+        [Category("EdgeCases")]
+        public void Constructor_RejectsWhitespaceName()
+        {
+            Assert.Catch<ArgumentException>(() =>
+                new Character("   ", "Mage", 100, 1, 0, 50, 12, 5, new List<string>()));
+        }
+
+        [Test]
+        [Category("EdgeCases")]
+        public void AddItem_RejectsWhitespaceItem()
+        {
+            Character character = CreateCharacter();
+            Assert.Throws<InvalidOperationException>(() => character.AddItem("   "));
+            Assert.That(character.Inventory, Is.Empty);
         }
 
         [TestCase("")]

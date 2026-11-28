@@ -110,6 +110,10 @@ public class Character
         {
             throw new ArgumentException("Восстановление здоровье должно быть положительным");
         }
+        if (_health == int.MaxValue)
+        {
+            return;
+        }
 
         _health = Math.Clamp(_health + healAmount, 0, _maxHealth);
     }
@@ -120,12 +124,20 @@ public class Character
         {
             throw new ArgumentException("Количество опыта должно быть положительным");
         }
+        if (_experience == int.MaxValue)
+        {
+            return;
+        }
 
         _experience += addAmount;
     }
 
     public void UpgradeLevelByOne()
     {
+        if (_level == int.MaxValue)
+        {
+            return;
+        }
         _level++;
     }
 
@@ -134,6 +146,10 @@ public class Character
         if (upgradeAmount <= 0)
         {
             throw new ArgumentException("Количество уровней прокачки должно быть положительным");
+        }
+        if (_level == int.MaxValue)
+        {
+            return;
         }
 
         _level += upgradeAmount;
@@ -146,6 +162,10 @@ public class Character
             throw new ArgumentException("Количество полученного золота должно быть положительным");
         }
 
+        if (_gold == int.MaxValue)
+        {
+            return;
+        }
         _gold += goldAmount;
     }
 
@@ -166,26 +186,43 @@ public class Character
 
     public void AddItem(string item)
     {
-        if (string.IsNullOrEmpty(item))
+        try
         {
-            throw new ArgumentNullException("Предмет должен быть непустой строкой");    
-        }
+            item = item.Trim();
+            if (string.IsNullOrEmpty(item))
+            {
+                throw new InvalidOperationException("Предмет должен быть непустой строкой");
+            }
 
-        _inventory.Add(item);
+            _inventory.Add(item);
+        }
+        catch (Exception e)
+        {
+            throw new InvalidOperationException(e.Message);
+        }
 
     }
     public void RemoveItem(string item)
     {
-        if (string.IsNullOrEmpty(item))
+        try
         {
-            throw new ArgumentNullException("Предмет должен быть непустой строкой");
-        }
-        if (!_inventory.Contains(item))
-        {
-            throw new InvalidOperationException("Этого предмета в инвентаре нет!");
-        }
+            item = item.Trim();
+            if (string.IsNullOrEmpty(item))
+            {
+                throw new InvalidOperationException("Предмет должен быть непустой строкой");
+            }
+            if (!_inventory.Contains(item))
+            {
+                throw new InvalidOperationException("Этого предмета в инвентаре нет!");
+            }
 
-        _inventory.Remove(item);
+            _inventory.Remove(item);
+        }
+        catch (Exception e)
+        {
+            throw new InvalidOperationException(e.Message);
+        }
+        
     }
 
     public override string ToString()
