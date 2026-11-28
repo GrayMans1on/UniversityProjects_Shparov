@@ -31,12 +31,16 @@ public class Character
     private int _defence;
     public int Defence => _defence;
 
-    private string[] _inventory;
-    public string[] Inventory => _inventory;
+    private List<string> _inventory;
+    public List<string> Inventory => _inventory.ToList();
 
 
-    public Character(string name, string characterClass, int maxHealth, int level, int experience, int gold, int strength, int defence, string[] inventory)
+    public Character(string name, string characterClass, int maxHealth, int level, int experience, int gold, int strength, int defence, List<string> inventory)
     {
+        if (string.IsNullOrEmpty(name))
+        {
+            throw new ArgumentNullException("Имя не может быть пустым");
+        }
         if (string.IsNullOrEmpty(characterClass))
         {
             throw new ArgumentNullException("Класс не может быть пустым");
@@ -82,7 +86,7 @@ public class Character
         _gold = gold;
         _strength = strength;
         _defence = defence;
-        _inventory = inventory;
+        _inventory = inventory.ToList();
     }
 
     public void GetDamage(int damage)
@@ -167,9 +171,7 @@ public class Character
             throw new ArgumentNullException("Предмет должен быть непустой строкой");    
         }
 
-        List<string> cachedInventory = _inventory.ToList();
-        cachedInventory.Add(item);
-        _inventory = cachedInventory.ToArray();
+        _inventory.Add(item);
 
     }
     public void RemoveItem(string item)
@@ -183,9 +185,7 @@ public class Character
             throw new InvalidOperationException("Этого предмета в инвентаре нет!");
         }
 
-        List<string> cachedInventory = _inventory.ToList();
-        cachedInventory.Remove(item);
-        _inventory = cachedInventory.ToArray();
+        _inventory.Remove(item);
     }
 
     public override string ToString()
@@ -200,6 +200,6 @@ public class Character
                $"Здоровье: {_health}/{_maxHealth}\n" +
                $"Золото: {_gold}\n" +
                $"Боевые показатели: сила — {_strength}; защита — {_defence}\n" +
-               $"Инвентарь: {inventory[..^2]}";
+               $"Инвентарь: {((_inventory.Count > 0) ? inventory[..^2] : "")}";
     }
 }
