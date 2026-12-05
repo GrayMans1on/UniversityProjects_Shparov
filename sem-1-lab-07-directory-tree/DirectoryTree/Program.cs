@@ -1,96 +1,154 @@
-﻿using System;
+using System;
+using System.Collections.Generic;
 using System.IO;
 
 namespace DirectoryTree;
+
 public class Program
 {
-    // File content
-    private static string[] _lines = null!;
-
     private static void Main()
     {
-        _lines = File.ReadAllLines("..\\..\\..\\tree.txt");
+        string path = Path.Combine(AppContext.BaseDirectory, "tree.txt");
+        string[] lines = File.ReadAllLines(path);
+        TreeElement[] tree = CollectTree(lines);
 
-        TreeElement[] tree = CollectTree(_lines);
-
-        Console.WriteLine(PrintTree(tree));
+        foreach (string line in PrintTree(tree))
+        {
+            Console.WriteLine(line);
+        }
     }
 
     public static TreeElement[] CollectTree(string[] lines)
     {
         List<TreeElement> tree = new List<TreeElement>();
-        int currentOffset = -1;
+        int lineIndex = 0;
 
-        foreach (string line in lines)
+        while (lineIndex < lines.Length && string.IsNullOrWhiteSpace(lines[lineIndex]))
         {
-            if (line.Contains("BEGIN"))
-            {
-                char name = line[^1];
-                currentOffset++;
-                tree.Add(new TreeElement(name, currentOffset));
-            }
-            else if (line.Contains("END"))
-            {
-                currentOffset--;
-            }
-            else if (line.Trim() != "")
-            {
-                char name = line[^1];
-                tree.Add(new TreeElement(name, currentOffset));
-            }
+            lineIndex++;
         }
+
+        if (lineIndex >= lines.Length)
+        {
+            return tree.ToArray();
+        }
+
+        string rootName = lines[lineIndex].Trim();
+        tree.Add(new TreeElement(rootName, -1));
+        lineIndex++;
+
+        CollectBranch(lines, ref lineIndex, 0, tree);
 
         return tree.ToArray();
     }
-    public static string[] PrintTree(TreeElement[] tree)
+
+    private static void CollectBranch(string[] lines, ref int lineIndex, int depth, List<TreeElement> tree)
     {
-        string[] result = new string[tree.Length];
-        for (int i = 0; i < tree.Length; i++)
+        while (lineIndex < lines.Length)
         {
-            result[i] = "";
-            int offset = tree[i].Offset;
+            string line = lines[lineIndex].Trim();
+            lineIndex++;
 
-            for (int j = 0; j < offset; j++)
+            if (string.IsNullOrWhiteSpace(line))
             {
-                result[i] += "│ ";
-            }
-
-            if (offset == -1)
-            {
-                result[i] += $" {tree[i].Var}";
                 continue;
             }
 
-            if (i == tree.Length - 1)
+            if (line == "END")
             {
-                result[i] += "└─";
+                return;
             }
-            else
+
+            if (line.StartsWith("BEGIN ", StringComparison.Ordinal))
             {
-                if (offset > tree[i + 1].Offset)
+                string name = line.Substring(6).Trim();
+
+                if (name.Length == 0)
                 {
-                    result[i] += "└─";
+                    continue;
                 }
-                else
-                {
-                    result[i] += "├─";
-                }
+
+                tree.Add(new TreeElement(name, depth));
+                CollectBranch(lines, ref lineIndex, depth + 1, tree);
+                continue;
             }
-            result[i] += $" {tree[i].Var}";
+
+            tree.Add(new TreeElement(line, depth));
         }
-        return result;
     }
 
+    public static string[] PrintTree(TreeElement[] tree)
+    {
+        string[] result = new string[tree.Length];
 
-    
+        for (int i = 0; i < tree.Length; i++)
+        {
+            if (tree[i].Offset < 0)
+            {
+                result[i] = tree[i].Var;
+                continue;
+            }
+
+            string prefix = "";
+
+            for (int depth = 0; depth < tree[i].Offset; depth++)
+            {
+                int ancestorIndex = i - 1;
+
+                while (ancestorIndex >= 0 && tree[ancestorIndex].Offset != depth)
+                {
+                    ancestorIndex--;
+                }
+
+                bool ancestorHasNextSibling = false;
+
+                for (int j = ancestorIndex + 1; ancestorIndex >= 0 && j < tree.Length; j++)
+                {
+                    if (tree[j].Offset == depth)
+                    {
+                        ancestorHasNextSibling = true;
+                        break;
+                    }
+
+                    if (tree[j].Offset < depth)
+                    {
+                        break;
+                    }
+                }
+
+                prefix += ancestorHasNextSibling ? "│ " : "  ";
+            }
+
+            bool hasNextSibling = false;
+
+            for (int j = i + 1; j < tree.Length; j++)
+            {
+                if (tree[j].Offset == tree[i].Offset)
+                {
+                    hasNextSibling = true;
+                    break;
+                }
+
+                if (tree[j].Offset < tree[i].Offset)
+                {
+                    break;
+                }
+            }
+
+            string marker = hasNextSibling ? "├─" : "└─";
+            result[i] = prefix + marker + tree[i].Var;
+        }
+
+        return result;
+    }
 }
 
 public struct TreeElement
 {
-    public char Var;
+    public string Var;
     public int Offset;
 
-    public TreeElement(char var, int offset)
+    public TreeElement(string var, int offset)
     {
         Var = var;
         Offset = offset;
