@@ -1,4 +1,4 @@
-﻿namespace MapEditor;
+namespace MapEditor;
 
 public class Map
 {
@@ -7,6 +7,7 @@ public class Map
     public Player Player => _player;
 
     private List<Cell> _cells;
+
     public List<Cell> Cells => _cells;
 
     private int _width;
@@ -17,64 +18,92 @@ public class Map
 
     public bool SetSize(int newWidth, int newHeight)
     {
-        _width = newWidth;
-        _height = newHeight;
-
-        List<Cell> removedCells = new List<Cell>();
-        foreach (Cell cell in _cells)
-        {
-            if (cell.Pos.X > _width || cell.Pos.Y > _height)
-            {
-                removedCells.Add(cell);
-            }
-        }
-
-        foreach (Cell cell in removedCells)
-        {
-            _cells.Remove(cell);
-        }
-
-
-        return removedCells.Count > 0;
+        List<Cell> removedCells;
+        return SetSize(newWidth, newHeight, out removedCells);
     }
+
     public bool SetSize(int newWidth, int newHeight, out List<Cell> removedCells)
     {
-        _width = newWidth;
-        _height = newHeight;
+        if (newWidth <= 0 || newHeight <= 0)
+        {
+            throw new ArgumentOutOfRangeException("Размеры карты должны быть положительными.");
+        }
 
-        removedCells = new List<Cell>(); // клетки, оказавшиеся за пределами карты удаляются, но выводятся через out
+        if (_player.Pos.X < 1 || _player.Pos.X > newWidth || _player.Pos.Y < 1 || _player.Pos.Y > newHeight)
+        {
+            throw new InvalidOperationException("Игрок окажется за пределами новой карты.");
+        }
+
+        removedCells = new List<Cell>();
+
         foreach (Cell cell in _cells)
         {
-            if (cell.Pos.X > _width || cell.Pos.Y > _height)
+            if (cell.Pos.X > newWidth || cell.Pos.Y > newHeight)
             {
                 removedCells.Add(cell);
             }
         }
+
+        _width = newWidth;
+        _height = newHeight;
 
         foreach (Cell cell in removedCells)
         {
             _cells.Remove(cell);
         }
 
-
         return removedCells.Count > 0;
     }
 
-    public Map(int width, int height, Cell[] cells, Player player) // п.1 создание карты
+    public Map(int width, int height, Cell[] cells, Player player)
     {
-        if (width <= 0 || height <= 0) { throw new Exception("Размеры карты должны быть положительными"); }
+        if (width <= 0 || height <= 0)
+        {
+            throw new ArgumentOutOfRangeException("Размеры карты должны быть положительными.");
+        }
+
+        if (cells == null)
+        {
+            throw new ArgumentNullException(nameof(cells));
+        }
+
         _width = width;
         _height = height;
-        _cells = cells.ToList();
         _player = player;
+        _cells = new List<Cell>();
+
+        if (!IsPositionValid(_player.Pos))
+        {
+            throw new ArgumentOutOfRangeException(nameof(player), "Игрок должен находиться внутри карты.");
+        }
+
+        foreach (Cell cell in cells)
+        {
+            if (!IsPositionValid(cell.Pos))
+            {
+                throw new ArgumentOutOfRangeException(nameof(cells), "Клетка находится за пределами карты.");
+            }
+
+            if (FindCellIndex(cell.Pos) != -1)
+            {
+                throw new ArgumentException("В одной позиции не может находиться несколько клеток.", nameof(cells));
+            }
+
+            _cells.Add(cell);
+        }
     }
 
     public bool AddCell(Cell cell)
     {
-        if (cell.Pos.X > Width || cell.Pos.Y > Height) { return false; }
+        if (!IsPositionValid(cell.Pos) || FindCellIndex(cell.Pos) != -1)
+        {
+            return false;
+        }
+
         _cells.Add(cell);
         return true;
     }
+
     public void RemoveCell(Cell cell)
     {
         if (_cells.Contains(cell))
@@ -82,17 +111,17 @@ public class Map
             _cells.Remove(cell);
         }
     }
+
     public int FindCellIndex(Position position)
     {
-        return _cells.FindIndex(cell =>
-            cell.Pos.X == position.X && cell.Pos.Y == position.Y); // лямбда функция, возвращает номер в списке или -1 если нету
+        return _cells.FindIndex(cell => cell.Pos.X == position.X && cell.Pos.Y == position.Y);
     }
 
-    public bool TryMovePlayer(Direction dir) // п. перемещение игрока
+    public bool TryMovePlayer(Direction dir)
     {
         Position newPos = _player.Pos + dir.ToPosition();
 
-        if (newPos.X < 1 || newPos.X > Width || newPos.Y < 1 || newPos.Y > Height)
+        if (!IsPositionValid(newPos))
         {
             return false;
         }
@@ -107,7 +136,8 @@ public class Map
 
         return false;
     }
-    public override string ToString() // п.3 отображение карты в консоли
+
+    public override string ToString()
     {
         string result = "";
 
@@ -115,13 +145,14 @@ public class Map
         {
             for (int x = 1; x <= _width; x++)
             {
-                if (_player.Pos == new Position(x, y ))
+                if (_player.Pos == new Position(x, y))
                 {
                     result += "P";
                     continue;
                 }
 
                 int index = FindCellIndex(new Position(x, y));
+
                 if (index == -1)
                 {
                     result += ".";
@@ -129,22 +160,36 @@ public class Map
                 }
 
                 Cell cell = _cells[index];
-
                 result += cell.Type.ToSymbol();
             }
+
             result += "\n";
         }
 
         return result;
     }
 
-    public void ChangeCell(Cell newCell)  // п.2 изменение клеток
+    public void ChangeCell(Cell newCell)
     {
-        int index = FindCellIndex(newCell.Pos);
-        if (index != -1)
+        if (!IsPositionValid(newCell.Pos))
         {
-            RemoveCell(_cells[index]);
+            throw new ArgumentOutOfRangeException(nameof(newCell), "Клетка находится за пределами карты.");
         }
-        AddCell(newCell);
+
+        int index = FindCellIndex(newCell.Pos);
+
+        if (index == -1)
+        {
+            _cells.Add(newCell);
+        }
+        else
+        {
+            _cells[index] = newCell;
+        }
+    }
+
+    private bool IsPositionValid(Position position)
+    {
+        return position.X >= 1 && position.X <= _width && position.Y >= 1 && position.Y <= _height;
     }
 }

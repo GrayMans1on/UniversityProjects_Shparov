@@ -1,9 +1,7 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.IO;
-using System.Numerics;
 using MapEditor;
-using Microsoft.VisualBasic;
 using NUnit.Framework;
 
 namespace MapEditor.Tests;
@@ -67,7 +65,12 @@ public class MapTests
 
         Assert.That(_map.AddCell(cell), Is.True);
         Assert.That(_map.Cells, Does.Contain(cell));
-    }[Test]
+        Assert.That(_map.AddCell(new Cell(CellType.Wall, new Position(0, 4))), Is.False);
+        Assert.That(_map.AddCell(new Cell(CellType.Wall, new Position(6, 4))), Is.False);
+        Assert.That(_map.AddCell(new Cell(CellType.Wall, new Position(5, 4))), Is.False);
+    }
+
+    [Test]
     public void RemoveCell_RemovesExistingCell()
     {
         _map.RemoveCell(_map.Cells[0]);
@@ -84,6 +87,8 @@ public class MapTests
         Assert.That(index, Is.GreaterThanOrEqualTo(0));
         Assert.That(_map.Cells[index].Type, Is.EqualTo(CellType.Water));
         Assert.That(_map.Cells, Has.Count.EqualTo(2));
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            _map.ChangeCell(new Cell(CellType.Wall, new Position(0, 2))));
     }
 
     [Test]
@@ -94,6 +99,9 @@ public class MapTests
         Assert.That(removed, Is.True);
         Assert.That(removedCells, Has.Count.EqualTo(2));
         Assert.That(_map.Cells, Is.Empty);
+        Assert.That(_map.Width, Is.EqualTo(3));
+        Assert.That(_map.Height, Is.EqualTo(2));
+        Assert.Throws<InvalidOperationException>(() => _map.SetSize(1, 1));
         Assert.That(_map.Width, Is.EqualTo(3));
         Assert.That(_map.Height, Is.EqualTo(2));
     }
@@ -109,9 +117,11 @@ public class MapTests
     [Test]
     public void TryMovePlayer_ChangesPlayerPosition()
     {
-        bool moved = _map.TryMovePlayer(Direction.East);
-
-        Assert.That(moved, Is.True);
+        Assert.That(_map.TryMovePlayer(Direction.North), Is.True);
+        Assert.That(_map.Player.Pos, Is.EqualTo(new Position(2, 1)));
+        Assert.That(_map.TryMovePlayer(Direction.South), Is.True);
+        Assert.That(_map.Player.Pos, Is.EqualTo(new Position(2, 2)));
+        Assert.That(_map.TryMovePlayer(Direction.East), Is.True);
         Assert.That(_map.Player.Pos, Is.EqualTo(new Position(3, 2)));
     }
 
@@ -131,6 +141,7 @@ public class MapTests
         Map map = new Map(3, 3, Array.Empty<Cell>(), new Player(new Position(1, 1)));
 
         Assert.That(map.TryMovePlayer(Direction.West), Is.False);
+        Assert.That(map.TryMovePlayer(Direction.North), Is.False);
         Assert.That(map.Player.Pos, Is.EqualTo(new Position(1, 1)));
     }
 

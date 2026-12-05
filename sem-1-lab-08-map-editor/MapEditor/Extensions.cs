@@ -1,4 +1,4 @@
-﻿using MapEditor;
+using MapEditor;
 
 public static class CellTypeExtension
 {
@@ -15,6 +15,7 @@ public static class CellTypeExtension
         }
     }
 }
+
 public static class DirectionExtension
 {
     public static Position ToPosition(this Direction dir)
@@ -22,9 +23,9 @@ public static class DirectionExtension
         switch (dir)
         {
             case Direction.North:
-                return new Position(0, 1);
-            case Direction.South:
                 return new Position(0, -1);
+            case Direction.South:
+                return new Position(0, 1);
             case Direction.East:
                 return new Position(1, 0);
             case Direction.West:
