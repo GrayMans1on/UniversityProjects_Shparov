@@ -1,84 +1,109 @@
-﻿using System.Collections.ObjectModel;
-
 namespace CharacterRPG;
 
 public class Character
 {
     private readonly string _name;
+
     public string Name => _name;
 
-    private string _characterClass;
+    private readonly string _characterClass;
+
     public string CharacterClass => _characterClass;
 
     private int _level;
+
     public int Level => _level;
 
     private int _experience;
+
     public int Experience => _experience;
 
     private int _health;
+
     public int Health => _health;
 
     private readonly int _maxHealth;
+
     public int MaxHealth => _maxHealth;
 
     private int _gold;
+
     public int Gold => _gold;
 
     private int _strength;
+
     public int Strength => _strength;
 
     private int _defence;
+
     public int Defence => _defence;
 
     private List<string> _inventory;
+
     public List<string> Inventory => _inventory.ToList();
 
-
-    public Character(string name, string characterClass, int maxHealth, int level, int experience, int gold, int strength, int defence, List<string> inventory)
+    public Character(string name, string characterClass, int maxHealth, int level, int experience, int gold,
+        int strength, int defence, List<string> inventory)
     {
-        if (string.IsNullOrEmpty(name))
+        if (string.IsNullOrWhiteSpace(name))
         {
-            throw new ArgumentNullException("Имя не может быть пустым");
+            throw new ArgumentNullException(nameof(name), "Имя не может быть пустым.");
         }
-        if (string.IsNullOrEmpty(characterClass))
+
+        if (string.IsNullOrWhiteSpace(characterClass))
         {
-            throw new ArgumentNullException("Класс не может быть пустым");
+            throw new ArgumentNullException(nameof(characterClass), "Класс не может быть пустым.");
         }
+
         if (maxHealth <= 0)
         {
-            throw new ArgumentOutOfRangeException("Максимальное здоровье должно быть больше нуля");
-        }
-        if (gold < 0)
-        {
-            throw new ArgumentOutOfRangeException("Золото не может быть меньше нуля");
-        }
-        if (level < 0)
-        {
-            throw new ArgumentOutOfRangeException("Уровень не может быть меньше нуля");
-        }
-        if (experience < 0)
-        {
-            throw new ArgumentOutOfRangeException("Опыт не может быть меньше нуля");
-        }
-        if (strength <= 0)
-        {
-            throw new ArgumentOutOfRangeException("Сила должна быть больше нуля");
-        }
-        if (defence <= 0)
-        {
-            throw new ArgumentOutOfRangeException("Защита должна быть больше нуля");
-        }
-        foreach (string item in inventory)
-        {
-            if (string.IsNullOrEmpty(item))
-            {
-                throw new ArgumentNullException("Каждый предмет должен быть непустой строкой");
-            }
+            throw new ArgumentOutOfRangeException(nameof(maxHealth), "Максимальное здоровье должно быть больше нуля.");
         }
 
-        _name = name;
-        _characterClass = characterClass;
+        if (gold < 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(gold), "Золото не может быть меньше нуля.");
+        }
+
+        if (level < 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(level), "Уровень не может быть меньше нуля.");
+        }
+
+        if (experience < 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(experience), "Опыт не может быть меньше нуля.");
+        }
+
+        if (strength <= 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(strength), "Сила должна быть больше нуля.");
+        }
+
+        if (defence <= 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(defence), "Защита должна быть больше нуля.");
+        }
+
+        if (inventory == null)
+        {
+            throw new ArgumentNullException(nameof(inventory));
+        }
+
+        _inventory = new List<string>();
+
+        foreach (string item in inventory)
+        {
+            if (string.IsNullOrWhiteSpace(item))
+            {
+                throw new ArgumentNullException(nameof(inventory), "Каждый предмет должен быть непустой строкой.");
+            }
+
+            _inventory.Add(item.Trim());
+        }
+
+        _name = name.Trim();
+        _characterClass = characterClass.Trim();
         _level = level;
         _experience = experience;
         _health = maxHealth;
@@ -86,17 +111,17 @@ public class Character
         _gold = gold;
         _strength = strength;
         _defence = defence;
-        _inventory = inventory.ToList();
     }
 
     public void GetDamage(int damage)
     {
         if (damage <= 0)
         {
-            throw new ArgumentException("Урон должен быть положительным");
+            throw new ArgumentException("Урон должен быть положительным.", nameof(damage));
         }
 
-        _health = _health - damage;
+        _health -= damage;
+
         if (_health <= 0)
         {
             _health = 0;
@@ -108,25 +133,29 @@ public class Character
     {
         if (healAmount <= 0)
         {
-            throw new ArgumentException("Восстановление здоровье должно быть положительным");
-        }
-        if (_health == int.MaxValue)
-        {
-            return;
+            throw new ArgumentException("Восстановление здоровья должно быть положительным.", nameof(healAmount));
         }
 
-        _health = Math.Clamp(_health + healAmount, 0, _maxHealth);
+        if (healAmount >= _maxHealth - _health)
+        {
+            _health = _maxHealth;
+        }
+        else
+        {
+            _health += healAmount;
+        }
     }
 
     public void AddExperience(int addAmount)
     {
         if (addAmount <= 0)
         {
-            throw new ArgumentException("Количество опыта должно быть положительным");
+            throw new ArgumentException("Количество опыта должно быть положительным.", nameof(addAmount));
         }
-        if (_experience == int.MaxValue)
+
+        if (addAmount > int.MaxValue - _experience)
         {
-            return;
+            throw new ArgumentOutOfRangeException(nameof(addAmount), "Количество опыта превышает допустимый предел.");
         }
 
         _experience += addAmount;
@@ -134,22 +163,19 @@ public class Character
 
     public void UpgradeLevelByOne()
     {
-        if (_level == int.MaxValue)
-        {
-            return;
-        }
-        _level++;
+        UpgradeLevel();
     }
 
     public void UpgradeLevel(int upgradeAmount = 1)
     {
         if (upgradeAmount <= 0)
         {
-            throw new ArgumentException("Количество уровней прокачки должно быть положительным");
+            throw new ArgumentException("Количество уровней прокачки должно быть положительным.", nameof(upgradeAmount));
         }
-        if (_level == int.MaxValue)
+
+        if (upgradeAmount > int.MaxValue - _level)
         {
-            return;
+            throw new ArgumentOutOfRangeException(nameof(upgradeAmount), "Уровень превышает допустимый предел.");
         }
 
         _level += upgradeAmount;
@@ -159,13 +185,14 @@ public class Character
     {
         if (goldAmount <= 0)
         {
-            throw new ArgumentException("Количество полученного золота должно быть положительным");
+            throw new ArgumentException("Количество полученного золота должно быть положительным.", nameof(goldAmount));
         }
 
-        if (_gold == int.MaxValue)
+        if (goldAmount > int.MaxValue - _gold)
         {
-            return;
+            throw new ArgumentOutOfRangeException(nameof(goldAmount), "Количество золота превышает допустимый предел.");
         }
+
         _gold += goldAmount;
     }
 
@@ -173,8 +200,9 @@ public class Character
     {
         if (spendAmount <= 0)
         {
-            throw new ArgumentException("Нельзя потратить отрицательное или нулевое число золота");
+            throw new ArgumentException("Нельзя потратить отрицательное или нулевое число золота.", nameof(spendAmount));
         }
+
         if (spendAmount > _gold)
         {
             return false;
@@ -186,52 +214,40 @@ public class Character
 
     public void AddItem(string item)
     {
-        try
+        if (string.IsNullOrWhiteSpace(item))
         {
-            item = item.Trim();
-            if (string.IsNullOrEmpty(item))
-            {
-                throw new InvalidOperationException("Предмет должен быть непустой строкой");
-            }
-
-            _inventory.Add(item);
-        }
-        catch (Exception e)
-        {
-            throw new InvalidOperationException(e.Message);
+            throw new InvalidOperationException("Предмет должен быть непустой строкой.");
         }
 
+        _inventory.Add(item.Trim());
     }
+
     public void RemoveItem(string item)
     {
-        try
+        if (string.IsNullOrWhiteSpace(item))
         {
-            item = item.Trim();
-            if (string.IsNullOrEmpty(item))
-            {
-                throw new InvalidOperationException("Предмет должен быть непустой строкой");
-            }
-            if (!_inventory.Contains(item))
-            {
-                throw new InvalidOperationException("Этого предмета в инвентаре нет!");
-            }
+            throw new InvalidOperationException("Предмет должен быть непустой строкой.");
+        }
 
-            _inventory.Remove(item);
-        }
-        catch (Exception e)
+        item = item.Trim();
+
+        if (!_inventory.Contains(item))
         {
-            throw new InvalidOperationException(e.Message);
+            throw new InvalidOperationException("Этого предмета в инвентаре нет!");
         }
-        
+
+        _inventory.Remove(item);
     }
 
     public override string ToString()
     {
         string inventory = "";
+
         foreach (string item in _inventory)
         {
             inventory += $"{item}, ";
         }
+
         return $"Персонаж: {_name} ({_characterClass})\n" +
                $"Уровень: {_level} (опыт: {_experience})\n" +
                $"Здоровье: {_health}/{_maxHealth}\n" +

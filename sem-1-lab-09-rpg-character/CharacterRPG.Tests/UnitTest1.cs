@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Reflection;
@@ -37,6 +37,8 @@ namespace CharacterRPG.Tests
         {
             Assert.Throws<ArgumentNullException>(() =>
                 new Character("", "Mage", 100, 1, 0, 50, 12, 5, new List<string>()));
+            Assert.Throws<ArgumentNullException>(() =>
+                new Character("   ", "Mage", 100, 1, 0, 50, 12, 5, new List<string>()));
         }
 
         [Test]
@@ -44,6 +46,8 @@ namespace CharacterRPG.Tests
         {
             Assert.Throws<ArgumentNullException>(() =>
                 new Character("Aria", "", 100, 1, 0, 50, 12, 5, new List<string>()));
+            Assert.Throws<ArgumentNullException>(() =>
+                new Character("Aria", "   ", 100, 1, 0, 50, 12, 5, new List<string>()));
         }
 
         [TestCase(0, 1, 0, 50, 12, 5)]
@@ -73,6 +77,8 @@ namespace CharacterRPG.Tests
         {
             Assert.Throws<ArgumentNullException>(() =>
                 new Character("Aria", "Mage", 100, 1, 0, 50, 12, 5, new List<string> { "" }));
+            Assert.Throws<ArgumentNullException>(() =>
+                new Character("Aria", "Mage", 100, 1, 0, 50, 12, 5, new List<string> { "   " }));
         }
 
         [Test]
@@ -115,7 +121,7 @@ namespace CharacterRPG.Tests
         {
             Character character = CreateCharacter();
             character.GetDamage(20);
-            character.Heal(50);
+            character.Heal(int.MaxValue);
             Assert.That(character.Health, Is.EqualTo(character.MaxHealth));
         }
 
@@ -136,6 +142,11 @@ namespace CharacterRPG.Tests
             character.AddExperience(30);
             character.AddExperience(20);
             Assert.That(character.Experience, Is.EqualTo(50));
+
+            Character nearLimit = new Character("Aria", "Mage", 100, 1, int.MaxValue - 5, 50, 12, 5,
+                new List<string>());
+            Assert.Throws<ArgumentOutOfRangeException>(() => nearLimit.AddExperience(10));
+            Assert.That(nearLimit.Experience, Is.EqualTo(int.MaxValue - 5));
         }
 
         [TestCase(0)]
@@ -157,6 +168,11 @@ namespace CharacterRPG.Tests
             Assert.That(character.Level, Is.EqualTo(3));
             character.UpgradeLevel(3);
             Assert.That(character.Level, Is.EqualTo(6));
+
+            Character nearLimit = new Character("Aria", "Mage", 100, int.MaxValue - 1, 0, 50, 12, 5,
+                new List<string>());
+            Assert.Throws<ArgumentOutOfRangeException>(() => nearLimit.UpgradeLevel(2));
+            Assert.That(nearLimit.Level, Is.EqualTo(int.MaxValue - 1));
         }
 
         [TestCase(0)]
@@ -174,6 +190,11 @@ namespace CharacterRPG.Tests
             Character character = CreateCharacter();
             character.AddGold(25);
             Assert.That(character.Gold, Is.EqualTo(75));
+
+            Character nearLimit = new Character("Aria", "Mage", 100, 1, 0, int.MaxValue - 5, 12, 5,
+                new List<string>());
+            Assert.Throws<ArgumentOutOfRangeException>(() => nearLimit.AddGold(10));
+            Assert.That(nearLimit.Gold, Is.EqualTo(int.MaxValue - 5));
         }
 
         [TestCase(0)]
@@ -323,6 +344,7 @@ namespace CharacterRPG.Tests
             Assert.That(character.Inventory, Is.EqualTo(new List<string> { "Stone", "Wood", "Wood" }));
         }
 
+        [TestCase("Aria|Mage|100|1|0|50|12|5")]
         [TestCase("Aria|Mage|100|1|0|50|12|5|")]
         [TestCase("Aria|Mage|100|1|0|50|12|5| ")]
         public void ReadCharacterFromFileNonJson_LoadsEmptyInventory(string contents)
@@ -341,10 +363,10 @@ namespace CharacterRPG.Tests
             Assert.That(exception.InnerException!.Message, Is.EqualTo("Файл повреждён, структура не соблюдена"));
         }
 
-        // Program is internal, so reflection is used only to call its file-loading method.
         private static Character ReadFromText(string contents)
         {
             string path = Path.GetTempFileName();
+
             try
             {
                 File.WriteAllText(path, contents);
